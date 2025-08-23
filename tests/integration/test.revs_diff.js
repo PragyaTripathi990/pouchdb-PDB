@@ -159,5 +159,35 @@ adapters.forEach(function (adapter) {
       });
     });
 
+    it('revsDiff should back off on RangeError and succeed with smaller batches', function (done) {
+      var db = new PouchDB(dbs.name, {auto_compaction: false});
+      // Simulate a large number of doc IDs to trigger large payload
+      var bigBatch = {};
+      var numDocs = 5000; // Should be large enough to trigger JSON.stringify error in some environments
+      for (var i = 0; i < numDocs; i++) {
+        bigBatch['doc_' + i] = ['1-a', '2-b', '3-c'];
+      }
+      // Patch the db to force JSON.stringify to throw RangeError for large batch
+      var origStringify = JSON.stringify;
+      var failThreshold = 1000; // Simulate failure for batches > 1000 keys
+      JSON.stringify = function(obj) {
+        if (Object.keys(obj).length > failThreshold) {
+          var err = new RangeError('Invalid string length');
+          throw err;
+        }
+        return origStringify(obj);
+      };
+      db.revsDiff(bigBatch, function (err, results) {
+        // Restore JSON.stringify
+        JSON.stringify = origStringify;
+        if (err) {
+          return done(err);
+        }
+        // Should succeed and return an object (may be empty since docs don't exist)
+        results.should.be.an('object');
+        done();
+      });
+    });
+
   });
 });
