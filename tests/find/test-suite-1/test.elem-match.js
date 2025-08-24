@@ -120,4 +120,26 @@ describe('test.elem-match.js', function () {
       });
     });
   });
+
+  it('should not throw if array has null in non-first position', function () {
+    var db = context.db;
+    var docs = [
+      {_id: '1', test: [{foo: 'blub'}, null]},
+      {_id: '2', test: [null, {foo: 'blub'}]},
+      {_id: '3', test: [{foo: 'blub'}]},
+      {_id: '4', test: [null, null]}
+    ];
+    return db.bulkDocs(docs).then(function () {
+      return db.find({
+        selector: {
+          test: { $elemMatch: { foo: 'blub' } }
+        },
+        fields: ['_id']
+      }).then(function (resp) {
+        resp.docs.map(function (doc) {
+          return doc._id;
+        }).should.deep.equal(['1', '2', '3']);
+      });
+    });
+  });
 });
